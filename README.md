@@ -9,9 +9,9 @@ Demand changes and supplier delays can leave a factory short of critical
 parts. Ordering extra stock ties up cash and storage space. Planners need
 to compare scenarios and check the assumptions behind each recommendation.
 
-## Day 1 scope
+## API health
 
-Only the FastAPI service and its health check are implemented.
+The API runs independently of the offline data import.
 GET `/api/health` returns HTTP 200 and `{"status":"ok"}` when the API
 responds. This checks the process only.
 
@@ -29,7 +29,7 @@ The proposed workflow for later development is:
 5. A verification step checks stock balances and constraints, then records
    assumptions and evidence for human review.
 
-These future components are proposals only. Day 1 runs a single local server
+The data importer uses Python CSV and SQLite. Planning and simulation remain proposals. The API runs a single local server
 on CPU and needs no GPU, containers, cloud account or paid services.
 
 ## Run on Windows
@@ -64,4 +64,47 @@ The server can be stopped. From the project folder run:
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-The tests check the exact JSON response and confirm that POST is rejected.
+Tests cover API health, synthetic imports, rollback and crash test inputs.
+
+## Day 2 - offline M5 import
+
+Use the [M5 data files](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data).
+After downloading, extract calendar.csv, sell_prices.csv and one sales_train
+CSV into the ignored data/raw folder at the project root. From PowerShell
+choose one command matching your file. Each split needs its own new database.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.data.import_m5 data/raw data/validation.sqlite3
+.\.venv\Scripts\python.exe -m backend.app.data.import_m5 data/raw data/evaluation.sqlite3 --split evaluation
+```
+
+The importer reads one CSV record at a time. SQLite stores calendar dates,
+store-item series, weekly prices in cents and daily unit sales. The daily_sales
+view matches prices by store, item and week. Zero sales are preserved and
+an unmatched price is NULL. Inspect missing prices before using the data.
+Extra calendar dates and price records are allowed. Events and SNAP fields
+are not imported. The importer checks structure and values, not whether a
+file contains the entire competition dataset.
+
+Malformed records or duplicate keys roll back the transaction. An empty
+database file may remain after failure and can be reused. A populated import
+is protected against accidental reimport. Allow disk space for the expanded
+daily data. Only tiny synthetic fixtures have been tested.
+
+## AI Decision Crash Test - design only
+
+backend/app/crash_test.py defines the inputs and output of a future evaluator.
+Compare the same proposed order under a baseline Scenario() and each stress
+case, then compare unmet units, overspending in cents and reasons.
+
+| Stress | Scenario input | Example assumption |
+| --- | --- | --- |
+| Demand spike | demand_percent | 150 means 1.5 times baseline demand |
+| Supplier delay | extra_lead_days | 2 adds two days |
+| Inventory error | actual_minus_reported_units | -4 means four fewer units on hand |
+| Budget constraint | budget_cap_cents | 200 caps spending at two dollars |
+
+These are illustrative inputs. Recorded sales may understate demand during
+stockouts. Retail selling price is not procurement cost. Supply the demand
+plan, stock, lead time, costs and budget separately. No model, simulator
+or decision endpoint is implemented.

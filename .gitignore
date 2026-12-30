@@ -227,3 +227,17 @@ __marimo__/
 !.env.example
 *.key
 *.pem
+
+# Local datasets and SQLite files
+/data/
+*.sqlite*
+*.db
+*.db-*
+calendar.csv
+sell_prices.csv
+sales_train_*.csv
+sample_submission.csv
+m5-*.zip
+
+/data/raw/
+/data/processed/
