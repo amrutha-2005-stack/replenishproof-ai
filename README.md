@@ -108,3 +108,43 @@ These are illustrative inputs. Recorded sales may understate demand during
 stockouts. Retail selling price is not procurement cost. Supply the demand
 plan, stock, lead time, costs and budget separately. No model, simulator
 or decision endpoint is implemented.
+
+## Day 3 - exploratory analysis
+
+Open [the offline data quality report](reports/day3.html) locally, or regenerate
+its six charts from the project root with the following PowerShell command.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.eda
+```
+
+The script opens data/processed/evaluation.sqlite3 read-only. Validation
+overlaps this history and is excluded. Within CA_1 it sorts 3,049 item IDs
+by SHA-256 of the UTF-8 ID and takes the first 30. The sales primary key
+lets it fetch one product at a time. Only daily and product summaries are
+retained. The two product charts list every selected ID.
+
+### Findings for CA_1 only
+
+From 2011-01-29 through 2016-05-22, all 30 series cover 1,941 consecutive
+dates. Across 58,230 product-days there were 51,367 units sold and 37,210
+zero-sales observations. FOODS_3_163 led with 6,619 units. Recorded sales
+cannot measure demand lost to stockouts.
+
+All 9,982 missing daily prices (17.14%) preceded the respective product's
+first recorded price. None coincided with positive sales. We found no
+internal gaps or trailing missing prices. A weekly price can be absent
+because an item was listed later or records are incomplete. These data
+cannot confirm which. Keep prices NULL and preserve zero sales separately.
+
+Rates below divide sales on priced days by priced product-days
+in each group (48,248 overall), including days with no sales. Changes in
+which items have prices can affect comparisons.
+
+- Annual rates fell from 1.251 in 2012 to 1.074 in 2013 and 0.897 in 2014,
+  then recovered to 1.015 in 2015. The outer years are partial.
+- Sunday led at 1.425 units per priced product-day, followed by Saturday
+  at 1.380. Thursday was lowest at 0.825.
+- Pooling complete years 2012-2015, August averaged 1.131 and March 0.988.
+  The seasonal spread was smaller than the weekday spread. These are
+  descriptive patterns for this sample, not forecasts.

@@ -241,3 +241,5 @@ m5-*.zip
 
 /data/raw/
 /data/processed/
+
+/reports/day3.html
