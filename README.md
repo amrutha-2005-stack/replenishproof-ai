@@ -148,3 +148,56 @@ which items have prices can affect comparisons.
 - Pooling complete years 2012-2015, August averaged 1.131 and March 0.988.
   The seasonal spread was smaller than the weekday spread. These are
   descriptive patterns for this sample, not forecasts.
+
+## Day 4 - features and fixed-origin sales forecasts
+
+Run from the repository root after Day 2. Keep data/raw/calendar.csv for
+the two event name/type pairs, which the SQLite import omits.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.baselines
+.\.venv\Scripts\python.exe -m pytest -q -W error
+```
+
+The first command regenerates two ignored files under data/processed/day4/.
+It opens evaluation.sqlite3 read-only and reuses the Day 3 CA_1 sampler.
+It processes one series at a time and never combines splits.
+
+- features.csv contains 57,390 development rows (d_1 through d_1913) and
+  840 holdout rows (d_1914 through d_1941). There are no target sales in
+  this file. Use store, item and day as keys. The split column is metadata.
+- evaluation.csv contains holdout actuals and both forecasts for scoring
+  only. Keep this file out of feature generation.
+
+For each target day, origin_day is the preceding day capped at d_1913
+(2016-04-24). Day zero means no history. Sales lags refer to exactly 1,
+7, 14 and 28 days before the target. Means require all 7 or 28 preceding
+days. Empty cells indicate insufficient or unavailable history. For example,
+d_1915 has no lag_1 or rolling means because d_1914 is held out.
+Recorded zeros count. Missing sales rows stop the run.
+
+Calendar dates are checked against SQLite. Features include year, month,
+weekday (Monday = 0), and scheduled events from both calendar slots.
+Blank events mean no entry. last_price_missing is 1 when the most recent
+observable day lacks a weekly price, 0 when priced and blank without history.
+It stays fixed during evaluation. No price or sales values are imputed.
+
+### Measured results, April 25 through May 22, 2016
+
+Both methods use sales history alone. All 28 predictions per product are
+fixed before reading actuals. Naive repeats d_1913. Seasonal naive repeats
+d_1907 through d_1913 four times. Neither method updates during the holdout.
+
+| Forecast | MAE (units) | RMSE (units) | WAPE |
+| --- | ---: | ---: | ---: |
+| Naive | 1.5417 | 3.0560 | 134.76% |
+| Seasonal naive | 1.1440 | 2.0374 | 100.00% |
+
+Across 840 product-days, actual sales totaled 961 units. Absolute errors
+summed to 1,295 and 961 units respectively. MAE averages absolute errors.
+RMSE takes the square root of mean squared errors, giving larger misses more
+weight. WAPE divides total absolute error by total absolute actual sales
+and multiplies by 100. Zero total volume returns None (undefined).
+Seasonal naive performed better on this sample, but its total absolute
+error still equaled the entire observed volume. Reserve this period for
+reporting and use earlier development windows for future tuning.
